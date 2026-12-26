@@ -1,4 +1,4 @@
-const CACHE_NAME = "adekacore-v9";
+const CACHE_NAME = "adekacore-v11";
 const BASE = "/AdekaCore-/";
 const FILES = [
   BASE,

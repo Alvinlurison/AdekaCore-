@@ -11,7 +11,7 @@ const c=["Su","Mo","Tu","We","Th","Fr","Sa"].map(x=>el("b",x));for(let i=new Dat
 for(let n=1;n<=new Date(y,m+1,0).getDate();n++){const d=new Date(y,m,n),h=holiday(d),x=el("i",n);if(h){x.className="h";list.push(el("p",n+": "+h))}if(d.toDateString()===new Date().toDateString())x.className+=" t";c.push(x)}
 $("cal").replaceChildren(...c);$("hol").replaceChildren(...list)}
 function lock(){const h=!boss&&holiday(new Date());$("tools").hidden=!!h;$("lock").hidden=!h;$("lock").textContent="🔒 Department closed today for "+h+". Chats are still open."}
-function chat(box,q){return q.orderBy("at","desc").limit(60).onSnapshot(s=>{$(box).replaceChildren(...s.docs.reverse().map(d=>el("p",d.data().name+": "+d.data().text)));$(box).scrollTop=1e6},fail)}
+function chat(box,q){return q.orderBy("at","desc").limit(60).onSnapshot(s=>{$(box).replaceChildren(...s.docs.reverse().map(d=>{const m=d.data(),p=el("div");p.className="msg"+(m.uid===user.uid?" mine":"");p.append(el("small",m.name+" · "+new Date(m.at).toLocaleString("en-GB",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})),el("div",m.text));if(m.edited)p.firstChild.append(" · edited");const mine=m.uid===user.uid,btn=(t,f)=>{const x=el("button",t);x.onclick=f;p.append(x)};if(mine)btn("✏️ Edit",()=>{const t=prompt("Edit your message",m.text);if(t&&t.trim()&&t.trim()!==m.text)d.ref.update({text:t.trim().slice(0,500),edited:true}).catch(fail)});if(mine||boss)btn("🗑️ Delete",()=>{if(confirm("Delete this message for everyone?"))d.ref.delete().catch(fail)});return p}));if(s.docChanges().some(c=>c.type==="added"))$(box).scrollTop=1e6},fail)}
 const msgs=k=>db.collection("adekacore_rooms").doc(k).collection("messages");
 function send(input,key){const t=$(input).value.trim();if(!t)return;msgs(key).add({text:t,name:user.displayName||"Member",uid:user.uid,at:Date.now()}).catch(fail);$(input).value=""}
 function tool(k){const box=$("tool"),area=el("textarea"),out=el("div");area.rows=4;const btn=el("button");
@@ -27,8 +27,7 @@ function open(k){cur=k;stops.forEach(s=>s());const [name,col,a,b]=D[k];document.
 $("bg").replaceChildren(...Array.from({length:14},(_,i)=>{const s=el("span",i%2?a:b);s.style.left=i*7+"%";s.style.animationDelay=-i*3.7%18+"s";return s}));
 [...$("tabs").children].forEach(t=>t.className=t.dataset.k===k?"on":"");tool(k);lock();
 const tq=db.collection("adekacore_tasks").where("dept","==",k);
-stops=[chat("dchat",msgs(k)),tq.onSnapshot(s=>$("tasks").replaceChildren(...s.docs.map(d=>{const t=d.data(),l=el("label"),c=el("input");c.type="checkbox";c.style.width="auto";c.checked=t.done;c.onchange=()=>d.ref.update({done:c.checked}).catch(fail);l.style.display="block";l.append(c," "+t.text);return l})),fail)]}
-const ORG="AdekaCore";
+stops=[team(k),chat("dchat",msgs(k)),tq.onSnapshot(s=>$("tasks").replaceChildren(...s.docs.map(d=>{const t=d.data(),l=el("label"),c=el("input");c.type="checkbox";c.style.width="auto";c.checked=t.done;c.onchange=()=>d.ref.update({done:c.checked}).catch(fail);l.style.display="block";const x=el("button","✕");x.setAttribute("aria-label","Delete task");x.onclick=e=>{e.preventDefault();if(confirm("Delete this task?"))d.ref.delete().catch(fail)};l.append(c," "+t.text+" ",x);return l})),fail)]}
 function alertMe(text){const b=el("section","🔔 "+text);b.style.cssText="position:fixed;top:8px;left:8px;right:8px;z-index:9";b.onclick=()=>b.remove();document.body.append(b);setTimeout(()=>b.remove(),8000);
 if(window.Notification&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("AdekaCore",{body:text,icon:"logo.png"}))}
 function extras(){const since=Date.now();
@@ -37,9 +36,9 @@ const on=el("button","🔔 Turn on notifications"),help=el("button","🆘 I need
 on.onclick=async()=>{if(!window.Notification)return alertMe("This browser does not support notifications");alertMe(await Notification.requestPermission()==="granted"?"Notifications are on":"Notifications are blocked in your browser settings")};
 help.onclick=()=>{const t=prompt("What do you need help with?");if(t&&t.trim())msgs("general").add({text:"🆘 NEEDS HELP ("+D[cur][0]+"): "+t.trim().slice(0,400),name:user.displayName||"Member",uid:user.uid,at:Date.now()}).then(()=>alertMe("Help request sent"),fail)};
 $("tabs").before(on,help);
-const g=el("section");g.append(el("h3","🐙 Company GitHub"));$("app").append(g);
-fetch("https://api.github.com/orgs/"+ORG+"/repos?sort=pushed").then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{for(const x of a){const l=el("a",x.name);l.href=x.html_url;l.target="_blank";l.className="b";g.append(l)}if(!a.length)g.append(el("p","No public repositories in the organization yet."))}).catch(()=>g.append(el("p","Could not load repositories.")))}
+}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+function team(k){return db.collection("adekacore_members").where("dept","==",k).where("approved","==",true).onSnapshot(s=>$("team").textContent="👥 "+(s.docs.map(d=>d.data().name).join(", ")||"No approved members yet"),fail)}
 function start(){$("app").hidden=false;$("join").hidden=true;$("msg").textContent="";localStorage.acMember="1";
 $("tabs").replaceChildren(...(boss?Object.keys(D):[me.dept]).map(k=>{const t=el("button",D[k][0]);t.dataset.k=k;t.onclick=()=>open(k);return t}));
 open(boss?"web":me.dept);extras();chat("gchat",msgs("general"));calendar();
@@ -47,6 +46,7 @@ if(boss)db.collection("adekacore_members").where("approved","==",false).onSnapsh
 $("pick").replaceChildren(...Object.entries(D).map(([k,v])=>{const o=el("option",v[0]);o.value=k;return o}));
 $("req").onclick=()=>db.collection("adekacore_members").doc(user.uid).set({name:user.displayName||"Member",email:user.email,dept:$("pick").value,approved:false}).catch(fail);
 $("dsend").onclick=()=>send("dtext",cur);$("gsend").onclick=()=>send("gtext","general");
+for(const [i,b] of [["dtext","dsend"],["gtext","gsend"],["task","add"]])$(i).onkeydown=e=>{if(e.key==="Enter")$(b).click()};
 $("add").onclick=()=>{const t=$("task").value.trim();if(t&&(boss||!holiday(new Date())))db.collection("adekacore_tasks").add({text:t,dept:cur,done:false}).catch(fail);$("task").value=""};
 $("prev").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()-1);calendar()};$("next").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1);calendar()};
 $("out").onclick=()=>auth.signOut();
