@@ -1,4 +1,4 @@
-const CACHE_NAME = "adekacore-v8";
+const CACHE_NAME = "adekacore-v9";
 const BASE = "/AdekaCore-/";
 const FILES = [
   BASE,
@@ -41,3 +41,5 @@ self.addEventListener("message", event => {
     self.skipWaiting();
   }
 });
+
+self.addEventListener("notificationclick", e => { e.notification.close(); e.waitUntil(clients.openWindow("hub.html")); });

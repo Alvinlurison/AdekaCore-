@@ -28,10 +28,22 @@ $("bg").replaceChildren(...Array.from({length:14},(_,i)=>{const s=el("span",i%2?
 [...$("tabs").children].forEach(t=>t.className=t.dataset.k===k?"on":"");tool(k);lock();
 const tq=db.collection("adekacore_tasks").where("dept","==",k);
 stops=[chat("dchat",msgs(k)),tq.onSnapshot(s=>$("tasks").replaceChildren(...s.docs.map(d=>{const t=d.data(),l=el("label"),c=el("input");c.type="checkbox";c.style.width="auto";c.checked=t.done;c.onchange=()=>d.ref.update({done:c.checked}).catch(fail);l.style.display="block";l.append(c," "+t.text);return l})),fail)]}
+const ORG="AdekaCore";
+function alertMe(text){const b=el("section","🔔 "+text);b.style.cssText="position:fixed;top:8px;left:8px;right:8px;z-index:9";b.onclick=()=>b.remove();document.body.append(b);setTimeout(()=>b.remove(),8000);
+if(window.Notification&&Notification.permission==="granted"&&navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification("AdekaCore",{body:text,icon:"logo.png"}))}
+function extras(){const since=Date.now();
+for(const k of ["general",...(boss?Object.keys(D):[me.dept])])msgs(k).where("at",">",since).onSnapshot(s=>s.docChanges().forEach(c=>{const m=c.doc.data();if(c.type==="added"&&m.uid!==user.uid)alertMe((k==="general"?"General":D[k][0])+" | "+m.name+": "+m.text)}),fail);
+const on=el("button","🔔 Turn on notifications"),help=el("button","🆘 I need help");
+on.onclick=async()=>{if(!window.Notification)return alertMe("This browser does not support notifications");alertMe(await Notification.requestPermission()==="granted"?"Notifications are on":"Notifications are blocked in your browser settings")};
+help.onclick=()=>{const t=prompt("What do you need help with?");if(t&&t.trim())msgs("general").add({text:"🆘 NEEDS HELP ("+D[cur][0]+"): "+t.trim().slice(0,400),name:user.displayName||"Member",uid:user.uid,at:Date.now()}).then(()=>alertMe("Help request sent"),fail)};
+$("tabs").before(on,help);
+const g=el("section");g.append(el("h3","🐙 Company GitHub"));$("app").append(g);
+fetch("https://api.github.com/orgs/"+ORG+"/repos?sort=pushed").then(r=>{if(!r.ok)throw 0;return r.json()}).then(a=>{for(const x of a){const l=el("a",x.name);l.href=x.html_url;l.target="_blank";l.className="b";g.append(l)}if(!a.length)g.append(el("p","No public repositories in the organization yet."))}).catch(()=>g.append(el("p","Could not load repositories.")))}
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
 function start(){$("app").hidden=false;$("join").hidden=true;$("msg").textContent="";localStorage.acMember="1";
 $("tabs").replaceChildren(...(boss?Object.keys(D):[me.dept]).map(k=>{const t=el("button",D[k][0]);t.dataset.k=k;t.onclick=()=>open(k);return t}));
-open(boss?"web":me.dept);chat("gchat",msgs("general"));calendar();
-if(boss)db.collection("adekacore_members").where("approved","==",false).onSnapshot(s=>{$("pending").hidden=s.empty;$("plist").replaceChildren(...s.docs.map(d=>{const m=d.data(),p=el("p",`${m.name} (${m.email}), ${D[m.dept][0]} `),y=el("button","Approve");y.onclick=()=>d.ref.update({approved:true}).catch(fail);p.append(y);return p}))},fail)}
+open(boss?"web":me.dept);extras();chat("gchat",msgs("general"));calendar();
+if(boss)db.collection("adekacore_members").where("approved","==",false).onSnapshot(s=>{s.docChanges().forEach(c=>{if(c.type==="added")alertMe("Approval request from "+c.doc.data().name)});$("pending").hidden=s.empty;$("plist").replaceChildren(...s.docs.map(d=>{const m=d.data(),p=el("p",`${m.name} (${m.email}), ${D[m.dept][0]} `),y=el("button","Approve");y.onclick=()=>d.ref.update({approved:true}).catch(fail);p.append(y);return p}))},fail)}
 $("pick").replaceChildren(...Object.entries(D).map(([k,v])=>{const o=el("option",v[0]);o.value=k;return o}));
 $("req").onclick=()=>db.collection("adekacore_members").doc(user.uid).set({name:user.displayName||"Member",email:user.email,dept:$("pick").value,approved:false}).catch(fail);
 $("dsend").onclick=()=>send("dtext",cur);$("gsend").onclick=()=>send("gtext","general");
